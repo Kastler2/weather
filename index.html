@@ -660,7 +660,9 @@
 
     async function fetchChannel() {
       const key = (localStorage.getItem(STORAGE_KEY) || readKeyInput.value).trim();
-      const query = key ? `?api_key=${encodeURIComponent(key)}&results=30` : `?results=30`;
+      const query = key
+        ? `?api_key=${encodeURIComponent(key)}&results=30&status=true`
+        : `?results=30&status=true`;
       const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json${query}`;
 
       try {
@@ -671,7 +673,10 @@
         const last = feeds[feeds.length - 1];
         if (!last) throw new Error("Nincs bejegyzés");
 
-        const status = last.status || "Nincs státusz";
+        const lastWithStatus = [...feeds].reverse().find(f => f.status && f.status.trim() !== "");
+        const status = (last.status && last.status.trim() !== "")
+          ? last.status
+          : (lastWithStatus ? lastWithStatus.status : "Nincs státusz");
         document.getElementById("statusText").textContent = status;
         updateRssiBar(status);
 
@@ -707,10 +712,10 @@
         setWeatherIcon(temp, rain, uv);
         updateMood(temp, rain);
 
-        const toDir = (dir + 180) % 360;
+        const toDir = ((dir + 180) % 360 + 360) % 360;
         document.getElementById("windNeedle").style.transform = Number.isFinite(dir) ? `rotate(${toDir}deg)` : "rotate(0deg)";
         document.getElementById("windLabel").textContent = Number.isFinite(dir)
-          ? `${dir.toFixed(1)}° · ${degToCardinal(dir)}`
+          ? `${dir.toFixed(1)}° · ${degToCardinal(dir)}-ről`
           : "Szélirány: —";
 
         document.getElementById("humVal").textContent = Number.isFinite(hum) ? `${hum.toFixed(1)}%` : "—";
