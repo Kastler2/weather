@@ -389,7 +389,7 @@
       <div class="brand">
         <div class="weather-orb" id="weatherIcon" aria-hidden="true"></div>
         <div>
-          <h1>Időjárás-állomás</h1>
+          <h1>Tető meteorológia</h1>
           <div class="sub" id="updatedAt">Csatorna: 3618866 · Betöltés…</div>
         </div>
       </div>
@@ -418,6 +418,7 @@
           <span class="pill" id="heroHum">Páratartalom: —</span>
           <span class="pill" id="heroRain">24h eső: —</span>
           <span class="pill" id="heroWind">Max szél: —</span>
+          <span class="pill" id="heroWindAvg">Átlag szél: —</span>
         </div>
       </div>
       <div class="compass-box">
@@ -455,10 +456,10 @@
       </div>
 
       <div class="glass card">
-        <div class="card-head"><span>UV index</span><span>Field 5</span></div>
-        <div class="card-val" id="uvVal">—</div>
-        <div class="bar"><i id="uvBar"></i></div>
-        <div class="card-note" id="uvNote">—</div>
+        <div class="card-head"><span>Átlag szél</span><span>Field 5</span></div>
+        <div class="card-val" id="windAvgVal">—</div>
+        <div class="bar"><i id="windAvgBar"></i></div>
+        <div class="card-note" id="windAvgNote">km/h · ciklusátlag</div>
       </div>
 
       <div class="glass card">
@@ -521,32 +522,23 @@
       return dirs[Math.round(norm / 22.5) % dirs.length];
     }
 
-    function uvLabel(uv) {
-      if (!Number.isFinite(uv)) return "—";
-      if (uv < 2.9) return "gyenge";
-      if (uv < 4.9) return "mérsékelt";
-      if (uv < 6.9) return "erős";
-      if (uv < 7.9) return "nagyon erős";
-      return "extrém";
-    }
-
     function clampPct(v, min, max) {
       if (!Number.isFinite(v)) return 0;
       return Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100));
     }
 
-    function setWeatherIcon(temp, rain, uv) {
+    function setWeatherIcon(temp, rain, windAvg) {
       const el = document.getElementById("weatherIcon");
       if (Number.isFinite(rain) && rain > 0.2) {
         el.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M17 15a4 4 0 0 0-.6-7.96A5.5 5.5 0 0 0 5.7 9.4 3.5 3.5 0 0 0 6.5 16"/><path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"/></svg>`;
         return;
       }
-      if (Number.isFinite(uv) && uv >= 3.0) {
-        el.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
-        return;
-      }
       if (Number.isFinite(temp) && temp <= 2) {
         el.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M4.93 7.93l14.14 8.14M19.07 7.93L4.93 16.07"/></svg>`;
+        return;
+      }
+      if (Number.isFinite(windAvg) && windAvg >= 25) {
+        el.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M3 8h13a3 3 0 1 0-3-3"/><path d="M3 12h16a3 3 0 1 1-3 3"/><path d="M3 16h9"/></svg>`;
         return;
       }
       el.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round"><path d="M17.5 19H7a4.5 4.5 0 0 1-.4-8.98A6 6 0 0 1 18.2 8.7 4 4 0 0 1 17.5 19Z"/></svg>`;
@@ -699,7 +691,7 @@
         const hum = Number(last.field2);
         const i2c = Number(last.field3);
         const dir = Number(last.field4);
-        const uv = Number(last.field5);
+        const windAvg = Number(last.field5);
         const rain = Number(last.field6);
         const wind = Number(last.field7);
         const press = Number(last.field8);
@@ -708,8 +700,9 @@
         document.getElementById("heroHum").textContent = Number.isFinite(hum) ? `Páratartalom: ${hum.toFixed(1)}%` : "Páratartalom: —";
         document.getElementById("heroRain").textContent = rain >= 0 && Number.isFinite(rain) ? `24h eső: ${rain.toFixed(2)} mm` : "24h eső: n/a";
         document.getElementById("heroWind").textContent = Number.isFinite(wind) ? `Max szél: ${wind.toFixed(1)} km/h` : "Max szél: —";
+        document.getElementById("heroWindAvg").textContent = Number.isFinite(windAvg) ? `Átlag szél: ${windAvg.toFixed(1)} km/h` : "Átlag szél: —";
 
-        setWeatherIcon(temp, rain, uv);
+        setWeatherIcon(temp, rain, windAvg);
         updateMood(temp, rain);
 
         const toDir = ((dir + 180) % 360 + 360) % 360;
@@ -728,9 +721,8 @@
         document.getElementById("windMaxVal").textContent = Number.isFinite(wind) ? `${wind.toFixed(1)} km/h` : "—";
         document.getElementById("windBar").style.width = `${clampPct(wind, 0, 90)}%`;
 
-        document.getElementById("uvVal").textContent = Number.isFinite(uv) ? uv.toFixed(1) : "—";
-        document.getElementById("uvBar").style.width = `${clampPct(uv, 0, 12)}%`;
-        document.getElementById("uvNote").textContent = `Szint: ${uvLabel(uv)}`;
+        document.getElementById("windAvgVal").textContent = Number.isFinite(windAvg) ? `${windAvg.toFixed(1)} km/h` : "—";
+        document.getElementById("windAvgBar").style.width = `${clampPct(windAvg, 0, 70)}%`;
 
         document.getElementById("i2cVal").textContent = Number.isFinite(i2c) && i2c >= 0
           ? `0x${i2c.toString(16).toUpperCase()}` : "—";
