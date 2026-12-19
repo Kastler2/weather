@@ -707,7 +707,8 @@
         setWeatherIcon(temp, rain, uv);
         updateMood(temp, rain);
 
-        document.getElementById("windNeedle").style.transform = Number.isFinite(dir) ? `rotate(${dir}deg)` : "rotate(0deg)";
+        const toDir = (dir + 180) % 360;
+        document.getElementById("windNeedle").style.transform = Number.isFinite(dir) ? `rotate(${toDir}deg)` : "rotate(0deg)";
         document.getElementById("windLabel").textContent = Number.isFinite(dir)
           ? `${dir.toFixed(1)}° · ${degToCardinal(dir)}`
           : "Szélirány: —";
