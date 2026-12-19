@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Időjárás-állomás · ThingSpeak 3618866</title>
+  <style>
+    :root {
+      --bg-a: #0a1628;
+      --bg-b: #0f2942;
+      --surface: rgba(16, 29, 52, 0.78);
+      --surface-2: rgba(25, 45, 78, 0.85);
+      --text: #f2f7ff;
+      --muted: #a6bbd6;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --border: rgba(255, 255, 255, 0.11);
+      --glow: rgba(56, 189, 248, 0.22);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px;
+      background:
+        radial-gradient(900px 500px at 15% -10%, var(--glow), transparent 60%),
+        radial-gradient(700px 450px at 90% 5%, rgba(167, 139, 250, 0.16), transparent 60%),
+        linear-gradient(165deg, var(--bg-a), var(--bg-b) 55%, #070d19);
+      transition: background 0.8s ease;
+    }
+
+    body.mood-cold {
+      --bg-a: #091b33;
+      --bg-b: #133b66;
+      --glow: rgba(96, 165, 250, 0.28);
+    }
+
+    body.mood-warm {
+      --bg-a: #241614;
+      --bg-b: #472418;
+      --glow: rgba(251, 146, 60, 0.26);
+    }
+
+    body.mood-rain {
+      --bg-a: #0b1622;
+      --bg-b: #192f45;
+      --glow: rgba(45, 212, 191, 0.2);
+    }
+
+    .app {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .glass {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    header {
+      padding: 14px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .weather-orb {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      flex: 0 0 52px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.18rem;
+      font-weight: 700;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 0.84rem;
+      margin-top: 2px;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button, input {
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 9px 13px;
+      font-size: 0.9rem;
+    }
+
+    button {
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      color: #041322;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+    }
+
+    button:active { transform: scale(0.98); }
+
+    .diag-panel {
+      padding: 13px 16px;
+      border-left: 5px solid var(--ok);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .diag-panel.warn { border-left-color: var(--warn); }
+    .diag-panel.err  { border-left-color: var(--err); }
+
+    .diag-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .diag-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .status-text {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      word-break: break-word;
+    }
+
+    .rssi-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .rssi-track {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+    }
+
+    .rssi-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--ok);
+      transition: width 0.5s ease, background 0.4s ease;
+    }
+
+    .hero {
+      padding: 18px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .hero-temp {
+      font-size: clamp(2.5rem, 8vw, 3.8rem);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -1px;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .pill {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+
+    .compass-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .compass {
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      background:
+        radial-gradient(circle, rgba(56, 189, 248, 0.14), rgba(7, 13, 25, 0.85) 72%);
+      position: relative;
+      display: grid;
+      place-items: center;
+    }
+
+    .compass span {
+      position: absolute;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .c-n { top: 6px; color: var(--accent) !important; }
+    .c-s { bottom: 6px; }
+    .c-e { right: 8px; }
+    .c-w { left: 8px; }
+
+    .needle {
+      width: 4px;
+      height: 76px;
+      position: relative;
+      transform-origin: center;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .needle::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-bottom: 36px solid var(--accent);
+    }
+
+    .needle::after {
+      content: "";
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--text);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    .card {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 124px;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .card-val {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin: 8px 0 4px;
+    }
+
+    .bar {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .bar > i {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.5s ease;
+    }
+
+    .card-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .charts {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 640px) {
+      .charts { grid-template-columns: 1fr 1fr; }
+    }
+
+    .chart-card {
+      padding: 14px 16px;
+    }
+
+    canvas {
+      width: 100%;
+      height: 150px;
+      display: block;
+      margin-top: 8px;
+    }
+
+    .api-box {
+      padding: 12px 14px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .api-box input { flex: 1 1 240px; }
+
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      padding: 0 4px;
+    }
+
+    .badge-ok { color: var(--ok); font-weight: 700; }
+    .badge-warn { color: var(--warn); font-weight: 700; }
+    .badge-err { color: var(--err); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="glass">
+      <div class="brand">
+        <div class="weather-orb" id="weatherIcon" aria-hidden="true"></div>
+        <div>
+          <h1>Tető meteorológia</h1>
+          <div class="sub" id="updatedAt">Csatorna: 3618866 · Betöltés…</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="refreshBtn" type="button">Frissítés</button>
+      </div>
+    </header>
+
+    <section class="glass diag-panel" id="diagPanel">
+      <div class="diag-top">
+        <span class="diag-label">ThingSpeak státusz &amp; diagnosztika</span>
+        <span id="healthBadge" class="badge-ok">AKTÍV</span>
+      </div>
+      <div class="status-text" id="statusText">—</div>
+      <div class="rssi-wrap">
+        <span id="rssiLabel">Wi-Fi RSSI: —</span>
+        <div class="rssi-track"><div class="rssi-fill" id="rssiFill"></div></div>
+        <span id="rssiQuality">—</span>
+      </div>
+    </section>
+
+    <section class="glass hero">
+      <div>
+        <div class="hero-temp" id="heroTemp">—</div>
+        <div class="hero-meta">
+          <span class="pill" id="heroHum">Páratartalom: —</span>
+          <span class="pill" id="heroRain">24h eső: —</span>
+          <span class="pill" id="heroWind">Max szél: —</span>
+        </div>
+      </div>
+      <div class="compass-box">
+        <div class="compass" aria-hidden="true">
+          <span class="c-n">É</span>
+          <span class="c-e">K</span>
+          <span class="c-s">D</span>
+          <span class="c-w">NY</span>
+          <div class="needle" id="windNeedle"></div>
+        </div>
+        <div class="sub" id="windLabel">Szélirány: —</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="glass card">
+        <div class="card-head"><span>Páratartalom</span><span>Field 2</span></div>
+        <div class="card-val" id="humVal">—</div>
+        <div class="bar"><i id="humBar"></i></div>
+        <div class="card-note">HTU2x · 0x40</div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-head"><span>24 órás eső</span><span>Field 6</span></div>
+        <div class="card-val" id="rainVal">—</div>
+        <div class="bar"><i id="rainBar"></i></div>
+        <div class="card-note" id="rainNote">Gördülő csapadék</div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-head"><span>Max. széllökés</span><span>Field 7</span></div>
+        <div class="card-val" id="windMaxVal">—</div>
+        <div class="bar"><i id="windBar"></i></div>
+        <div class="card-note" id="windNote">km/h</div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-head"><span>UV index</span><span>Field 5</span></div>
+        <div class="card-val" id="uvVal">—</div>
+        <div class="bar"><i id="uvBar"></i></div>
+        <div class="card-note" id="uvNote">—</div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-head"><span>I2C szenzor</span><span>Field 3</span></div>
+        <div class="card-val" id="i2cVal">—</div>
+        <div class="card-note">Elsődleges I2C cím</div>
+      </div>
+
+      <div class="glass card">
+        <div class="card-head"><span>Légnyomás</span><span>Field 8</span></div>
+        <div class="card-val" id="pressVal">—</div>
+        <div class="card-note" id="pressNote">Szenzorcserére vár</div>
+      </div>
+    </section>
+
+    <section class="charts">
+      <div class="glass chart-card">
+        <div class="card-head"><span>Hőmérséklet (utolsó 30)</span><span>°C</span></div>
+        <canvas id="tempChart" width="420" height="150"></canvas>
+      </div>
+      <div class="glass chart-card">
+        <div class="card-head"><span>Páratartalom (utolsó 30)</span><span>%RH</span></div>
+        <canvas id="humChart" width="420" height="150"></canvas>
+      </div>
+    </section>
+
+    <section class="glass api-box">
+      <input id="readKeyInput" type="password" placeholder="Privát csatorna esetén Read API Key (opcionális)" />
+      <button id="saveKeyBtn" type="button">Kulcs mentése</button>
+    </section>
+
+    <div class="meta-row">
+      <span id="autoNote">Automatikus frissítés: 60 mp</span>
+      <span id="entryNote">Bejegyzés: —</span>
+    </div>
+  </div>
+
+  <script>
+    const CHANNEL_ID = "3618866";
+    const REFRESH_MS = 60000;
+    const STORAGE_KEY = "ts_3618866_read_key";
+
+    const readKeyInput = document.getElementById("readKeyInput");
+    readKeyInput.value = localStorage.getItem(STORAGE_KEY) || "";
+
+    document.getElementById("saveKeyBtn").addEventListener("click", () => {
+      localStorage.setItem(STORAGE_KEY, readKeyInput.value.trim());
+      fetchChannel();
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", fetchChannel);
+
+    function degToCardinal(deg) {
+      if (!Number.isFinite(deg)) return "—";
+      const dirs = [
+        "É", "ÉÉK", "ÉK", "KÉK", "K", "DK", "DDK", "D",
+        "DDNy", "DNy", "NyDNy", "Ny", "NyÉNy", "ÉNy", "ÉÉNy"
+      ];
+      const norm = ((deg % 360) + 360) % 360;
+      return dirs[Math.round(norm / 22.5) % dirs.length];
+    }
+
+    function uvLabel(uv) {
+      if (!Number.isFinite(uv)) return "—";
+      if (uv < 2.9) return "gyenge";
+      if (uv < 4.9) return "mérsékelt";
+      if (uv < 6.9) return "erős";
+      if (uv < 7.9) return "nagyon erős";
+      return "extrém";
+    }
+
+    function clampPct(v, min, max) {
+      if (!Number.isFinite(v)) return 0;
+      return Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100));
+    }
+
+    function setWeatherIcon(temp, rain, uv) {
+      const el = document.getElementById("weatherIcon");
+      if (Number.isFinite(rain) && rain > 0.2) {
+        el.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"><path d="M17 15a4 4 0 0 0-.6-7.96A5.5 5.5 0 0 0 5.7 9.4 3.5 3.5 0 0 0 6.5 16"/><path d="M8 19l-1 2M12 19l-1 2M16 19l-1 2"/></svg>`;
+        return;
+      }
+      if (Number.isFinite(uv) && uv >= 3.0) {
+        el.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
+        return;
+      }
+      if (Number.isFinite(temp) && temp <= 2) {
+        el.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#93c5fd" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M4.93 7.93l14.14 8.14M19.07 7.93L4.93 16.07"/></svg>`;
+        return;
+      }
+      el.innerHTML = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linecap="round"><path d="M17.5 19H7a4.5 4.5 0 0 1-.4-8.98A6 6 0 0 1 18.2 8.7 4 4 0 0 1 17.5 19Z"/></svg>`;
+    }
+
+    function updateMood(temp, rain) {
+      document.body.classList.remove("mood-cold", "mood-warm", "mood-rain");
+      if (Number.isFinite(rain) && rain > 0.5) document.body.classList.add("mood-rain");
+      else if (Number.isFinite(temp) && temp <= 4) document.body.classList.add("mood-cold");
+      else if (Number.isFinite(temp) && temp >= 25) document.body.classList.add("mood-warm");
+    }
+
+    function updateRssiBar(status) {
+      const match = status.match(/RSSI:(-?\d+)\s*dBm/i);
+      const fill = document.getElementById("rssiFill");
+      const label = document.getElementById("rssiLabel");
+      const qual = document.getElementById("rssiQuality");
+
+      if (!match) {
+        label.textContent = "Wi-Fi RSSI: —";
+        fill.style.width = "0%";
+        qual.textContent = "n/a";
+        return;
+      }
+
+      const rssi = Number(match[1]);
+      const pct = clampPct(rssi, -95, -50);
+      label.textContent = `Wi-Fi RSSI: ${rssi} dBm`;
+      fill.style.width = `${pct}%`;
+
+      if (rssi >= -67) {
+        fill.style.background = "var(--ok)";
+        qual.textContent = "erős";
+      } else if (rssi >= -76) {
+        fill.style.background = "var(--warn)";
+        qual.textContent = "határeset";
+      } else {
+        fill.style.background = "var(--err)";
+        qual.textContent = "gyenge";
+      }
+    }
+
+    function drawLineChart(canvasId, feeds, fieldKey, color, unit) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const pts = feeds
+        .map(f => ({ t: new Date(f.created_at), v: Number(f[fieldKey]) }))
+        .filter(p => Number.isFinite(p.v));
+
+      if (pts.length < 2) {
+        ctx.fillStyle = "#a6bbd6";
+        ctx.font = "13px system-ui";
+        ctx.fillText("Nincs elég adat.", 14, h / 2);
+        return;
+      }
+
+      let minV = Math.min(...pts.map(p => p.v));
+      let maxV = Math.max(...pts.map(p => p.v));
+      if (minV === maxV) { minV -= 1; maxV += 1; }
+
+      const padL = 42, padR = 12, padT = 12, padB = 22;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctx.strokeStyle = "rgba(255,255,255,0.1)";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 2; i++) {
+        const y = padT + (plotH * i) / 2;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+
+        const val = (maxV - ((maxV - minV) * i) / 2).toFixed(1);
+        ctx.fillStyle = "#a6bbd6";
+        ctx.font = "10px system-ui";
+        ctx.fillText(`${val}${unit}`, 2, y + 3);
+      }
+
+      const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
+      grad.addColorStop(0, color + "55");
+      grad.addColorStop(1, color + "00");
+
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const x = padL + (plotW * i) / (pts.length - 1);
+        const y = padT + plotH - ((p.v - minV) / (maxV - minV)) * plotH;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      ctx.lineTo(padL + plotW, padT + plotH);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.fillStyle = "#a6bbd6";
+      ctx.font = "10px system-ui";
+      ctx.fillText(pts[0].t.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" }), padL, h - 6);
+      const endLbl = pts[pts.length - 1].t.toLocaleTimeString("hu-HU", { hour: "2-digit", minute: "2-digit" });
+      ctx.fillText(endLbl, w - padR - 32, h - 6);
+    }
+
+    async function fetchChannel() {
+      const key = (localStorage.getItem(STORAGE_KEY) || readKeyInput.value).trim();
+      const query = key ? `?api_key=${encodeURIComponent(key)}&results=30` : `?results=30`;
+      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json${query}`;
+
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const feeds = data.feeds || [];
+        const last = feeds[feeds.length - 1];
+        if (!last) throw new Error("Nincs bejegyzés");
+
+        const status = last.status || "Nincs státusz";
+        document.getElementById("statusText").textContent = status;
+        updateRssiBar(status);
+
+        const panel = document.getElementById("diagPanel");
+        const badge = document.getElementById("healthBadge");
+        panel.classList.remove("warn", "err");
+        badge.className = "badge-ok";
+        badge.textContent = "OK";
+        if (/prevErr/i.test(status)) {
+          panel.classList.add("warn");
+          badge.className = "badge-warn";
+          badge.textContent = "ELŐZŐ HIBA";
+        } else if (/disc|none|fail|err/i.test(status)) {
+          panel.classList.add("err");
+          badge.className = "badge-err";
+          badge.textContent = "FIGYELEM";
+        }
+
+        const temp = Number(last.field1);
+        const hum = Number(last.field2);
+        const i2c = Number(last.field3);
+        const dir = Number(last.field4);
+        const uv = Number(last.field5);
+        const rain = Number(last.field6);
+        const wind = Number(last.field7);
+        const press = Number(last.field8);
+
+        document.getElementById("heroTemp").textContent = Number.isFinite(temp) ? `${temp.toFixed(1)} °C` : "—";
+        document.getElementById("heroHum").textContent = Number.isFinite(hum) ? `Páratartalom: ${hum.toFixed(1)}%` : "Páratartalom: —";
+        document.getElementById("heroRain").textContent = rain >= 0 && Number.isFinite(rain) ? `24h eső: ${rain.toFixed(2)} mm` : "24h eső: n/a";
+        document.getElementById("heroWind").textContent = Number.isFinite(wind) ? `Max szél: ${wind.toFixed(1)} km/h` : "Max szél: —";
+
+        setWeatherIcon(temp, rain, uv);
+        updateMood(temp, rain);
+
+        document.getElementById("windNeedle").style.transform = Number.isFinite(dir) ? `rotate(${dir}deg)` : "rotate(0deg)";
+        document.getElementById("windLabel").textContent = Number.isFinite(dir)
+          ? `${dir.toFixed(1)}° · ${degToCardinal(dir)}`
+          : "Szélirány: —";
+
+        document.getElementById("humVal").textContent = Number.isFinite(hum) ? `${hum.toFixed(1)}%` : "—";
+        document.getElementById("humBar").style.width = `${clampPct(hum, 0, 100)}%`;
+
+        const rainOk = Number.isFinite(rain) && rain >= 0;
+        document.getElementById("rainVal").textContent = rainOk ? `${rain.toFixed(2)} mm` : "n/a";
+        document.getElementById("rainBar").style.width = `${rainOk ? clampPct(rain, 0, 25) : 0}%`;
+
+        document.getElementById("windMaxVal").textContent = Number.isFinite(wind) ? `${wind.toFixed(1)} km/h` : "—";
+        document.getElementById("windBar").style.width = `${clampPct(wind, 0, 90)}%`;
+
+        document.getElementById("uvVal").textContent = Number.isFinite(uv) ? uv.toFixed(1) : "—";
+        document.getElementById("uvBar").style.width = `${clampPct(uv, 0, 12)}%`;
+        document.getElementById("uvNote").textContent = `Szint: ${uvLabel(uv)}`;
+
+        document.getElementById("i2cVal").textContent = Number.isFinite(i2c) && i2c >= 0
+          ? `0x${i2c.toString(16).toUpperCase()}` : "—";
+
+        const hasPress = last.field8 !== null && last.field8 !== "" && Number.isFinite(press);
+        document.getElementById("pressVal").textContent = hasPress ? `${press.toFixed(1)} hPa` : "—";
+        document.getElementById("pressNote").textContent = hasPress ? "Barométer aktív" : "Szenzorcserére vár";
+
+        const ts = new Date(last.created_at);
+        document.getElementById("updatedAt").textContent = `Csatorna: ${CHANNEL_ID} · ${ts.toLocaleString("hu-HU")}`;
+        document.getElementById("entryNote").textContent = `Bejegyzés: #${last.entry_id}`;
+
+        drawLineChart("tempChart", feeds, "field1", "#38bdf8", "°");
+        drawLineChart("humChart", feeds, "field2", "#a78bfa", "%");
+      } catch (err) {
+        const panel = document.getElementById("diagPanel");
+        panel.classList.remove("warn");
+        panel.classList.add("err");
+        document.getElementById("healthBadge").className = "badge-err";
+        document.getElementById("healthBadge").textContent = "HIBA";
+        document.getElementById("statusText").textContent = `Lekérési hiba: ${err.message}`;
+      }
+    }
+
+    fetchChannel();
+    setInterval(fetchChannel, REFRESH_MS);
+  </script>
+</body>
+</html>
